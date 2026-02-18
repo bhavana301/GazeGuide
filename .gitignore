@@ -1,0 +1,15 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+wheels/
+*.egg-info
+build/
+dist/
+
+# Virtual environments
+.venv
+
+# Logs and IDE
+cursor_overlay_error.log
+.DS_Store
+*.log

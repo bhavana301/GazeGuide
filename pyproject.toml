@@ -1,0 +1,15 @@
+[project]
+name = "gazecontrol"
+version = "1.0.0"
+description = "Eye and blink controlled mouse interface for accessibility and contactless interaction"
+readme = "README.md"
+requires-python = ">=3.8,<3.12"
+dependencies = [
+    "opencv-python",
+    "mediapipe",
+    "pyautogui",
+    "pyttsx3",
+    "PyQt5",
+    "keyboard",
+    "numpy",
+]
