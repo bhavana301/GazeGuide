@@ -1,7 +1,6 @@
-opencv-python
-mediapipe
-pyautogui
-pyttsx3
-PyQt5
-keyboard
-numpy
+opencv-python>=4.8,<5
+mediapipe==0.10.21
+pyautogui>=0.9.54,<1
+PyQt5>=5.15,<6
+keyboard>=0.13.5,<1
+numpy>=1.26,<2
