@@ -1,134 +1,62 @@
-# GazeGuide — Eye & Blink Controlled Interface
+# GazeGuide — Webcam-Based Hands-Free Interaction
 
-A hands-free computer control system that lets users operate their laptop or desktop using **eye movements** and **blinks**. Built with a standard webcam—no specialized hardware required.
+A webcam-driven desktop interface that maps head orientation to cursor position and deliberate single-eye winks to mouse clicks. I originally built this after working with children who had difficulty using a conventional mouse and keyboard.
 
-## Why I Built This
+The engineering challenge is distinguishing intentional input from ordinary blinking, tracking loss and noisy movement. A false click can be more disruptive than a missed gesture.
 
-During my sophomore year, I worked with special-needs children in local schools in Guwahati. Many of them struggled to use traditional mice and keyboards. I built this application to give them a way to control the screen using only their eyes—enabling them to learn, play, and communicate more independently.
-
-The system is also useful as a **contactless interface**, making it suitable for environments where touch-free interaction is preferred (e.g., shared kiosks, hygienic settings, or situations like COVID-19).
-
-## Features
-
-- **Hands-free cursor control** — Move the mouse by moving your head (gaze tracking via webcam)
-- **Blink-to-click** — Left eye blink = left click, right eye blink = right click (configurable)
-- **Smooth tracking** — EMA filtering reduces jitter for stable, predictable movement
-- **Visual feedback** — Large green cursor overlay so users can see where they're pointing
-- **Real-time calibration** — Quick in-app setup to map your eyes to click actions
-- **Accessibility announcements** — Optional voice feedback for screen regions (Windows)
-- **Desktop interface** — Intended for Windows, macOS, and Linux; platform-specific permissions and compatibility require testing.
-
-## Tech Stack
-
-- **Python 3.8–3.11**
-- **MediaPipe** — Face mesh and eye landmark detection
-- **OpenCV** — Webcam capture and image processing
-- **PyQt5** — Cursor overlay display
-- **PyAutoGUI** — Mouse control
-- **pyttsx3** — Text-to-speech for accessibility
-
-## System architecture
+## Interaction architecture
 
 ```mermaid
 flowchart LR
-    A[Webcam frames] --> B[OpenCV preprocessing]
-    B --> C[MediaPipe Face Mesh]
-    C --> D[Eye landmarks and blink ratios]
-    C --> E[Cursor target estimation]
-    D --> F[Frame thresholds and debounce]
-    E --> G[Exponential moving average]
-    F --> H[PyAutoGUI click actions]
-    G --> I[PyAutoGUI cursor movement]
-    I --> J[PyQt5 visual overlay]
+  A[Webcam] --> B[MediaPipe landmarks]
+  B --> C[Head orientation]
+  B --> D[Eyelid ratios]
+  C --> E[Time-based EMA and deadband]
+  D --> F[Unilateral wink state machine]
+  E --> G[PyAutoGUI cursor]
+  F --> H[Click on release]
+  G --> I[Optional PyQt overlay]
 ```
 
-### Engineering decisions
+- **Release-triggered wink recognition:** requires a stable open state, a unilateral closure of bounded duration, an open opposite eye and a global cooldown. Bilateral closures and tracking gaps cancel pending gestures.
+- **Time-based cursor filtering:** the exponential smoothing coefficient depends on elapsed time, not frame count. The movement deadband is measured from the last emitted position so small movements can accumulate.
+- **Fail-closed controls:** starts paused; pause, missing landmarks and invalid geometry block mouse actions. Calibration runs with pointer actions disabled. PyAutoGUI's corner failsafe remains enabled.
+- **Hardware separation:** camera, MediaPipe and desktop controls are initialized only at runtime. The interaction module and tests require no webcam, display or third-party dependencies.
 
-| Challenge | Implementation |
-| --- | --- |
-| Noisy cursor targets | Exponential moving average smoothing and a movement threshold |
-| Accidental clicks | Consecutive closed/open frame thresholds and click debounce |
-| User-dependent blink mapping | Guided calibration and manual mapping toggle |
-| Visual feedback | Transparent, click-through PyQt5 cursor overlay in a separate process |
-| User control | Pause and exit controls |
+The cursor uses head orientation estimated from facial landmarks, not calibrated iris-to-screen gaze estimation. The optional overlay runs in a separate process.
 
-The current implementation defines a smoothing coefficient of 0.18, a blink ratio threshold of 0.22, and a click debounce interval of 0.45 seconds. These are configurable defaults, not measured accuracy or latency results.
+## Reproduce the interaction tests
 
-### Evaluation and reproducibility
+```sh
+python -m unittest discover -s tests -v
+```
 
-The repository does not currently document a controlled benchmark or user study. A useful evaluation would measure cursor target acquisition time, unintended clicks, blink recognition precision/recall, and responsiveness across lighting conditions and camera setups. Report device details, test conditions, sample counts and failure cases alongside any future measurements.
+The synthetic timestamp sequences cover deliberate winks, staggered bilateral blinks, short noise, prolonged closure, tracking gaps, pause, cooldown, hysteresis, cursor filtering and calibration ambiguity. They validate the interaction policy, not camera recognition accuracy or clinical efficacy.
 
-### Responsible use
+## Run the desktop interface
 
-This is an accessibility-oriented experimental interface, not a clinically validated assistive device. Test it in a controlled environment before relying on it for important actions. Camera recordings or participant data should only be collected with informed consent.
+Use Python 3.11 and a webcam. Install the legacy MediaPipe Face Mesh dependency and desktop packages:
 
-## Installation
-
-### Prerequisites
-
-- Webcam (built-in or USB)
-- Python 3.8, 3.9, 3.10, or 3.11 (MediaPipe does not support 3.12+)
-
-### Setup
-
-```bash
-# Clone the repository
-git clone https://github.com/bhavana301/GazeGuide.git
-cd GazeGuide
-
-# Create virtual environment
+```sh
 python3.11 -m venv .venv
-source .venv/bin/activate   # On Windows: .venv\Scripts\activate
-
-# Install dependencies
+source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-### macOS
-
-On macOS, grant **Accessibility** permissions (System Settings → Privacy & Security → Accessibility) for Terminal/Python so the app can move the cursor and use global hotkeys. See [SETUP_MACOS.md](SETUP_MACOS.md) for details.
-
-## Usage
-
-```bash
 python main.py
 ```
 
-A webcam window will open, and a green cursor overlay will appear on your screen.
+On Windows, activate with `.venv\\Scripts\\activate`. On macOS grant camera and Accessibility permission to the terminal or Python process. Linux desktop permission and display-server compatibility vary; use a supported graphical session.
 
-### Controls
+| Control | Action |
+| --- | --- |
+| P / F7 | Enable or pause both cursor movement and clicks |
+| L / R | Calibrate left/right wink mapping; remain paused after calibration |
+| M | Swap mapping |
+| Q / Ctrl+Shift+Q | Exit |
 
-| Key | Action |
-|-----|--------|
-| **L** | Calibrate left-click (blink right eye) |
-| **R** | Calibrate right-click (blink left eye) |
-| **M** | Swap left/right eye → click mapping |
-| **F7** | Toggle mouse movement on/off |
-| **Q** | Quit |
-| **Ctrl+Shift+Q** | Force quit (global hotkey) |
+P and Q work in the camera window; global hotkeys are best effort. Use `--camera 1` for another camera or `--no-overlay` to disable the visual cursor overlay.
 
-### Configuration
+## Evaluation boundary
 
-Edit values at the top of `main.py`:
+The checked-in tests exercise the control logic using synthetic inputs. Real-camera precision/recall, target acquisition time, false clicks per minute, lighting robustness and cross-platform behavior require device testing. This is an experimental accessibility interface, not a clinically validated assistive device. Keep a conventional input method available during setup.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `SMOOTH_ALPHA` | 0.18 | Cursor smoothness (lower = smoother, higher = snappier) |
-| `BLINK_RATIO_THRESHOLD` | 0.22 | Blink detection sensitivity |
-| `BLINK_DEBOUNCE_SEC` | 0.45 | Minimum time between clicks (good for reducing accidental double-clicks) |
-
-For users who need more forgiving interaction (e.g., children or users with motor difficulties), increase `BLINK_DEBOUNCE_SEC` to 0.6 or higher.
-
-## Known Limitations
-
-- **Lighting** — Consistent, non-direct lighting works best. Harsh backlight can affect tracking.
-- **Glasses** — May work, but accuracy can vary. Experiment with calibration.
-- **Python compatibility** — Use the documented Python 3.8–3.11 environment for this implementation; newer interpreter support depends on the pinned dependencies.
-
-## License
-
-This project is released into the public domain (Unlicense). Use, modify, and distribute freely.
-
----
-
-Built with care for accessibility and inclusive computing.
+[Interaction implementation](interaction.py) · [Desktop adapter](main.py) · [Regression tests](tests/test_interaction.py) · [License](LICENSE)
